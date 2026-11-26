@@ -17,8 +17,12 @@
 3. **生成**：`python -X utf8 <技能目录>/tools/narr.py 台词.json voice/ep01_A.wav`。key 放在项目目录的 `.volc.env`（一行 `VOLC_API_KEY=…`），工具会从台词文件往上找；**key 不进技能目录**。同一段可以生成 A、B 两条挑一条。
 4. **对齐**：`python -X utf8 <技能目录>/tools/align.py 台词.json voice/ep01_A.wav ep01/voice.json --offset 1 --width 13`。`--offset` 是旁白在成片里的起点（开头 1 秒封面就写 1）；竖屏每行 11–13 字，横屏 16–20 字。
 5. **画面**：字幕卡、逐字出现、关键元素入场都从 `voice.json` 取时间（`lines[i].caps[k].words[n].t`）。
-6. **混音**：`bgm.json` 里加 `"voice": "voice/ep01_A.wav", "voice_offset": 1, "voice_json": "ep01/voice.json"`，`mixbgm.py` 会做高通、压缩、截尾巴、按配乐定电平（`voice_over_db` 默认 +9 dB），旁白说话时配乐自动压低（`duck_db` 默认 7 dB）。
-7. **校对**：Whisper 转写一遍，对照台词看有没有念错、漏念（faster-whisper `small`，`language='zh'`，`initial_prompt='以下是普通话的句子。'`）。中文短句错一个同音字常见，听一下没问题就放过。
+6. **混音**：`bgm.json` 里加 `"voice": "voice/ep01_A.wav", "voice_offset": 1, "voice_json": "ep01/voice.json"`，`mixbgm.py` 会做高通、压缩、截尾巴、按配乐定电平（`voice_over_db` 默认 **+5.5 dB**，可哥偏好 5–6 dB 让 BGM 垫得饱满不压太死），旁白说话时配乐自动压低（`duck_db` 默认 **5.5 dB**）。
+7. **校对与多音字/英文防吞核验**：
+   - 常规整轨转写：faster-whisper `small`（`language='zh'`，`initial_prompt='以下是普通话的句子。'`）查漏句和重读。
+   - **大坑：整句识别查不出多音字错读**（如「重拍」念成 chóng，Whisper 语言模型会自动脑补纠回「重拍」；句首英文如「AI 能给你」常把 AI 吞掉）。
+   - **单字切片核验法**：对高危多音字（重/行/长/相/传/数/为）和句首英文缩写，按 `voice.json` 字级时间戳把**该词前后各 0.3 秒单独切出、前后各补 0.5 秒静音**再喂给 Whisper——没了上下文，念 chóng 会原形毕露识别成「同拍」，念对 zhòng 才会识别成「众派」。
+   - **修法**：TTS 送审文本里直接换同音字（如写「众拍」），句首英文后加中文逗号（「AI，能给你」）并在语气栏写明「两个英文字母清楚念出」；单句重抽 3 条挑最佳，用 `SWAP` 局部替换进音轨，画面字幕和 `.srt` 仍显示正确原文。
 
 ## 2. 坑
 - **假词**：语气描述里用引号写了关键词（如「整个世界」放慢），返回的字幕第一句会混进这些词，每字只有约 40ms，音频里根本没念。`align.py` 只按台词原文逐字匹配，会把它们丢掉；`narr.py` 发现语气里有引号会提醒。
@@ -33,8 +37,9 @@
 ## 4. 节拍跟着字走（配音片的画面规则）
 - 新元素只在**语义段落的边界**进场，不要一句一个新元素；
 - 词还没念到之前，对应的元素完全不可见（不要提前露半截）；
-- 一段的最后一个落点离镜头切走 ≥ 0.7 秒；
-- 字幕卡按 `caps` 出现，逐字跟 `words[n].t`；字高按 `composition.md` §3。
+- 一段的最后一个落点离镜头切走 ≥ 1.0 秒（防「落位即切」，`tools/qa_gate.py --voice voice.json` 可自动检出）；
+- **不重录旁白插真静默（高潮蓄力利器）**：TTS 一口气念完往往没有高潮前 1.5 秒的屏息留白。在分集配置设 `GAPS = [[原时间秒, 静默秒数]]`：画面侧把该时刻之后的 `words[n].t` 全部顺延，混音侧在 `bgm.json` 传 `"voice_gaps": [[原时间秒, 静默秒数]]`（`mixbgm.py` 自动在原采样点插零静音），不用重录就能在金句前留出干净的真静默。
+- **竖屏大字幕自动重排**：竖屏字号放大到 80–86px 后，一行超过 10 个字就会贴边。按「原换行 + 全角空格停顿 + 标点」二次切段（每行 ≤ 10 字、每卡 ≤ 2 行），保留原 `words[n].t` 时间戳，底框随念到的字往右拉开（见 `motion-cards/vertical-torn-subtitles.md`）。
 
 ## 5. 不用火山时
 lemo-opuscar 自带免费方案：中文 edge-tts（联网）+ Kokoro（英文、离线）+ Whisper 自动校对（`$LEMO/core/tts/`，装 `requirements-voice.txt`）。音质和情绪控制不如 seed-audio，适合试做和英文片。

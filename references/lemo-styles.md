@@ -1,10 +1,14 @@
-# lemo-opuscar 风格目录（157 种）
+# lemo-opuscar 2.0 风格目录（99 种完整风格 + 98 种提示词）
 
-来源：[lemo-opuscar](https://github.com/lemomo-ai/lemo-opuscar)（MIT，作者 Lemomo），本机装在 `D:\AI\claude视频制作\lemo-opuscar`（下文记 `$LEMO`）。在线画廊：https://lemomo-ai.github.io/lemo-opuscar/
+来源：[lemo-opuscar](https://github.com/lemomo-ai/lemo-opuscar)（作者 Lemomo / LemoLab），本机装在 `D:\AI\claude视频制作\lemo-opuscar`（下文记 `$LEMO`，已升级至 `v2.0.0`）。在线画廊：https://lemomo-ai.github.io/lemo-opuscar/
+
+> **2.0 许可证与升级须知（2026-11 核查）**：
+> - **2.0 版（99 种完整风格）**：`core/`、`tools/` 和各风格 `demo/` **源码为 MIT**；**用它制作的影片（含商业广告与客户定制片）完全归你所有且无需署名**；`*.md` 风格卡文档为 CC BY-NC 4.0 +「用于制作自身及客户商业影片（含随项目交付改编文档）的永久免费许可」，但**禁止把它的 `.md` 原文复制进公开/商业工具包分发**。另外严禁复用其中的 `Clawd` 橙色小人形象、第三方品牌界面/Logo 及 6 条示例 TTS 音轨（见上游 `LICENSE` 与 `REUSE.toml`）。
+> - 同作者新仓库 [lemo-animi](https://github.com/lemomo-ai/lemo-animi)（8 种定格木偶材质）为 CC BY-NC 4.0（企业商用需单独授权）；我们要做生图贴纸/定格角色时，直接用自研的 `tools/cutgen.py` + `motion-cards/sticker-actor.md`，100% 自主无限制。
 
 两套资源：
 
-- **59 种完整风格**：每种有风格卡 `$LEMO/styles/<目录名>/STYLE.md`（材质、配色、字体、运动、镜头语法、声音调色板、独有招式、坑、变化空间）+ 示例片源码 `demo/`。用户按中文名或英文名点名，到这里查目录名。
+- **完整风格（99 种）**：每种有风格卡 `$LEMO/styles/<目录名>/STYLE.md` + 示例片源码 `demo/`。用户按中文名或英文名点名，到这里查目录名。
 - **98 种 OPUSCAR 98 风格**：来自特别放映片《OPUSCAR 98》，每部奥斯卡最佳影片一种画风（2D 77 / 2.5D 4 / 3D 17）。只有风格提示词、融合来源、分镜和导演说明（`$LEMO/styleboard/opuscar98_styles.json` 里按 `no` 查 `prompt_zh` / `blend_zh` / `shots` / `direction_zh`），**没有源码**，按提示词从零写。
 
 用法见 SKILL.md「引擎四：lemo-opuscar」。
@@ -18,6 +22,10 @@
   - 画布 y 轴朝上时 `arc()` 的顺逆时针和直觉相反，弧线、太极图一律用点列画；
   - 安全区：主体在画面中上部，下方约 25% 留给字幕和抖音文案（`three.md`「竖屏」）。
 - **封面**：抽一帧不带字幕的画面加两行大字做封面图，再用 `tools/addcover.py --cover 封面.jpg --video out/video.mp4 --music out/mix.wav` 接到片头（`video.mjs` 的输出是 CRF 14 高质量中间件，直接用它，不要用 mux 后的成片）。
+- **页面内置 `?cover=1` 与 `?from=秒` 局部补渲（长片省时利器）**：
+  - 在页面入口支持 `?cover=1`（切到静态 `cover(t)` 画面并关掉运动模糊/手持漂移），直接 `node core/render/still.mjs <项目> 0 --q cover=1` 一键出同源封面图；`addcover.py` 加 `--music-under-cover` 让封面第 0 秒就有配乐。
+  - 支持 `?from=180`（`const OFF = +new URLSearchParams(location.search).get('from') || 0`，`window.DUR = TOTAL - OFF`，内部 `render(t + OFF)`）：只改最后一章时仅补渲那几十秒，再用 ffmpeg 按精确帧号 `trim` 接回 CRF 14 中间件，避免整片重渲等十几分钟。
+- **烧录字幕与 `.srt` 同名提示**：画面已烧录硬字幕时，本地审片不要把 `.srt` 起成和 `.mp4` 完全同名放在同一文件夹（本地播放器会自动再挂一层软字幕变重影），命名成 `<片名>.zh.srt` 或交付上传时单独选轨。
 - **纯代码水墨显得空**：配淡彩色晕（花青、赭石、胭脂、苍绿画进彩色层）、常驻粒子（雪、花瓣、浮尘）和更多推拉摇移（`lessons.md` V1）；系列片可以同一文案出两种风格让可哥对比（如「中国水墨」和「纸雕灯影」）。
 
 ## 一、59 种完整风格
@@ -135,6 +143,16 @@
 | 构成主义蒙太奇 | Constructivist Montage | `kino-montage` | 帝国大厦的小册子写着建造者，工地实拍和老照片给出答案：每天 2,500 人。 | Industry histories、Milestones、Collective effort |
 | 体育战术板 | Sports Telestrator | `telestrator` | 半场 0–3，费内巴切 12 分钟连进三球：冻住画面、画线、分屏、射门图。 | Sports analysis、Match recaps、Coaching |
 | 电视新闻包装 | Broadcast News Package | `news-package` | 一周四条 AI 新闻，一整套电视台包装：串联单、标题条、翻牌价格表、规格卡。 | News round-ups、Bulletins、Market updates |
+
+### 2.0 新增 40 种完整风格速查（升级 `$LEMO` 后可用）
+
+需要下列画风时，在 `$LEMO` 执行更新即可读取对应 `styles/<目录名>/STYLE.md` 与 `demo/`：
+
+| 分类 | 目录名与中文速记 |
+| :--- | :--- |
+| **科普讲解与桌面信息** | `chalkboard`（教室黑板擦写推导）、`whiteboard` 外新增 `ipad-sketch`（平板手写笔记）、`sketchnote`（视觉涂鸦笔记）、`stick-explainer`（火柴人科普）、`flat-space-explainer`（深空扁平科普，类 Kurzgesagt）、`hardcore-info`（高密度硬核信息图）、`map-explainer`（地图叙事解说）、`transit-map`（地铁线路生长图）、`assembly-line-diagram`（流水线原理图）、`instruction-manual`（宜家式说明书）、`desktop-flythrough`（阳光桌面应用卡片飞越）、`spreadsheet`（电子表格叙事）、`pip-simulation`（画中画仿真实验） |
+| **手绘、绘本与拼贴** | `isometric-picture-book`（等轴测小人绘本）、`memphis-diorama`（孟菲斯微缩四季沙盘，需署名 EianLu）、`crayon-world`（蜡笔立体 3D 世界，需署名 2nd1st）、`colored-pencil`（彩铅手绘）、`marker-paper`（马克笔纸本）、`printed-long-take`（刮版画一镜到底）、`comic-history`（美漫讲历史）、`manga-panels`（日漫分格）、`vintage-collage`（复古剪报拼贴）、`pop-art`（波普艺术）、`bauhaus-shapes`（包豪斯几何）、`gilded-illumination`（中世纪泥金手抄本）、`firefly-pointillism`（萤火点彩） |
+| **硬核工程、光学与快剪** | `circuit-board`（PCB 电路板电流走线）、`precise-mechanism`（精密机械啮合）、`pen-plotter`（绘图仪单线落笔）、`oscilloscope-math`（示波器李萨如波形）、`flow-field`（流场粒子）、`one-bit-dither`（1-bit 抖动复古屏）、`security-xray`（安检 X 光透视）、`thermal-camera`（热成像）、`dark-documentary`（暗调调查纪录片）、`double-exposure`（双重曝光片头）、`neon-tubes`（霓虹灯管）、`scratch-film`（胶片刮痕实验片）、`silhouette-rhythm`（剪影卡点秀，类 iPod 广告）、`text-flash-cuts`（大字快切节奏片） |
 
 ## 二、OPUSCAR 98 风格（98）
 

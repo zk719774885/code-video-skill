@@ -1,14 +1,14 @@
 """给成片加封面，不重渲正片：封面场景接在片头，用溶接过渡；音乐和音效整体后移，再写入封面缩略图。
 用法（在项目目录）：
   python -X utf8 <技能目录>/tools/addcover.py --cover frames/cover --frames frames/full --out out/成片_含封面.mp4
-        [--xfade 0.4] [--bgm bgm.json --cues out/cues.json] [--music out/music.wav] [--lufs -15]
-  lemo-opuscar 项目：python -X utf8 addcover.py --cover 封面.jpg --video out/video.mp4 --music out/mix.wav --out 成片.mp4
+        [--xfade 0.4] [--bgm bgm.json --cues out/cues.json] [--music out/music.wav] [--music-under-cover] [--cover-bgm bgm.mp3] [--lufs -15]
+  lemo-opuscar 项目：python -X utf8 addcover.py --cover 封面.jpg --video out/video.mp4 --music out/mix.wav --music-under-cover --out 成片.mp4
   --cover：封面的逐帧图目录（f%05d.jpg，建议 2–3 秒，**第 0 帧就是完整封面**，抖音取第一帧当封面），或一个视频文件，
            或一张封面图（jpg/png，定格 --cover-dur 秒，默认 1.4：封面停 1 秒，再 0.4 秒叠化进正片）；
   正片二选一：--frames 原始逐帧图目录；--video 引擎直接出的高质量视频（如 lemo 的 video.mjs 输出，CRF 14）。
            一定从原始帧或高质量中间件编码，别拿压好的成片再压一遍（实测码率从 11.7 掉到 8.9 Mbps，画质二次损失）；
   声音二选一：--bgm + --cues（推荐：配乐起点前移、cues 后移，再用 mixbgm 重混，片头不会有一段空白）；
-              --music（已混好的 wav，前面补静音，并按 --lufs 做一次静态增益 + 限幅，lemo 的 mix.wav 没做过响度）。
+              --music（已混好的 wav；加 --music-under-cover 或 --cover-bgm 配乐.mp3 可把前奏垫到封面底下从第 0 秒淡入，避免封面静音被听成"开头没 BGM"）。
 编码：先试 h264_nvenc（需 NVIDIA 驱动 ≥ 610），不行自动回退 libx264 crf 17。封面第 0 帧另存 jpg，作为 attached_pic 写进 mp4。
 """
 import json, os, subprocess, sys, tempfile
@@ -89,7 +89,23 @@ def main():
     elif '--music' in a:
         ms = int(shift * 1000)
         pre = os.path.join(tmp, 'pre.wav')
-        ff('-i', opt(a, 'music'), '-af', f'adelay={ms}|{ms}', pre)
+        mpath = opt(a, 'music')
+        cbgm = opt(a, 'cover-bgm')
+        if cbgm or '--music-under-cover' in a:
+            bed_src = cbgm if cbgm else mpath
+            bed_ss = float(opt(a, 'cover-bgm-start', 0))
+            bed_dur = shift + 0.30
+            bed_fx = '' if cbgm else ',lowpass=f=900,volume=-3dB'
+            fc_a = (
+                f"[0:a]atrim=start={bed_ss}:duration={bed_dur:.3f},asetpts=PTS-STARTPTS,"
+                f"afade=t=in:st=0:d=0.30,afade=t=out:st={shift:.3f}:d=0.30{bed_fx}[bed];"
+                f"[1:a]adelay={ms}|{ms}[main];"
+                f"[bed][main]amix=inputs=2:duration=longest:normalize=0[aout]"
+            )
+            ff('-i', bed_src, '-i', mpath, '-filter_complex', fc_a, '-map', '[aout]', pre)
+            print(f'封面垫乐：从第 0.00s 淡入（来源 {"--cover-bgm" if cbgm else "mix 前奏柔化"}），在 {shift:.2f}s 接回正片音轨')
+        else:
+            ff('-i', mpath, '-af', f'adelay={ms}|{ms}', pre)
         meas = subprocess.run(['ffmpeg', '-hide_banner', '-i', pre, '-af', 'ebur128', '-f', 'null', '-'], capture_output=True, text=True, encoding='utf-8', errors='ignore').stderr
         I = float(meas.rsplit('I:', 1)[1].split('LUFS')[0]); g = float(opt(a, 'lufs', -15)) - I + 0.3
         ff('-i', pre, '-af', f'volume={g:.2f}dB,alimiter=limit=0.84:attack=1:release=80:level=disabled', wav)

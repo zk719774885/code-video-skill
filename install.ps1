@@ -7,7 +7,7 @@ function Need($cmd, $hint) { if (-not (Get-Command $cmd -ErrorAction SilentlyCon
 Need node   '请安装 Node.js 18+（https://nodejs.org）'
 Need python '请安装 Python 3.10+（https://python.org）'
 Need ffmpeg '请安装 ffmpeg 并加入 PATH（winget install ffmpeg）'
-Write-Host '▶ Python 依赖 numpy scipy'; python -m pip install --quiet numpy scipy
+Write-Host '▶ Python 依赖 numpy scipy Pillow'; python -m pip install --quiet numpy scipy Pillow
 Write-Host '▶ sy-styles-20 依赖与浏览器内核'
 Push-Location "$Skill\engines\sy-styles-20"; npm install --silent; npx --yes playwright install chromium; Pop-Location
 New-Item -ItemType Directory -Force $VideoHome | Out-Null
@@ -22,7 +22,7 @@ if ($HyperFrames) {
   npx -y hyperframes@latest skills update
 }
 if ($Lemo) {
-  Write-Host '▶ lemo-opuscar 风格库（59 种完整风格 + 98 种风格提示词，MIT）+ Windows 适配'
+  Write-Host '▶ lemo-opuscar 2.0 风格库（99 种完整风格 + 98 种风格提示词，代码 MIT）+ Windows 适配'
   $L = "$VideoHome\lemo-opuscar"
   if (-not (Test-Path $L)) { git clone --depth 1 https://github.com/lemomo-ai/lemo-opuscar $L } else { git -C $L pull --ff-only }
   Push-Location $L

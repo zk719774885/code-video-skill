@@ -29,3 +29,8 @@
 | [档案卡片落桌](archive-desk-card.md) | 史料 / 实物质感 | `references/three.md`「档案图做成书桌上的实物卡片」 |
 | [3D 金属字逐字落下](title-3d-drop.md) | 片名 | `templates/three-title/index.html` |
 | [方块砸字 + 子弹时间](blender-smash.md) | 招牌镜头 | `templates/blender-smash/scene.py` |
+| [生图贴纸角色表演](sticker-actor.md) | 角色 / 科普拼贴 | `tools/cutgen.py` + `yangming-collage/styles/collage/main.js` `actor` |
+| [高光「烧穿」转场](burn-through-transition.md) | 高潮转场（限用 1 次） | `yangming-collage/styles/collage/main.js` |
+| [绢本史料纪录镜头包](silk-scroll-documentary.md) | 史料纪实 / 思想线 | `yangming-juan/styles/juan/main.js` |
+| [抽象概念具象化机器](concept-machine.md) | 讲原理 / 结尾升华 | `course-making-of/film/`（30fps 标尺、函数吐片机、原话台阶） |
+| [竖屏撕纸大字幕重排](vertical-torn-subtitles.md) | 竖屏字幕 | `yangming-collage/shared/subs.js` `repack` |

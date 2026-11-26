@@ -4,12 +4,14 @@ bgm.json：{"music": "配乐.mp3", "edit": [[2.1, null]], "total": 95.6, "key": 
     按小节拼接 [[0, 15.02], [7.59, 15.02], [15.02, null]] 只作不得已的选项，一次最多一个接口；
   - fade_in / fade_out：开头淡入、结尾淡出秒数（默认 0 / 1.2；整首连续时结尾建议 4 秒左右）；
   - voice：旁白 wav（tools/narr.py 生成）；voice_offset：旁白在成片里的起点秒数（开头有封面就写封面时长）；
-    voice_json：align.py 生成的 voice.json（给了就把最后一句之后多余的呢喃截掉）；voice_over_db：旁白比配乐高几 dB（默认 9）；
-    duck_db：旁白说话时配乐压低几 dB（默认 7）。见 references/voice.md；
+    voice_json：align.py 生成的 voice.json（给了就把最后一句之后多余的呢喃截掉）；
+    voice_gaps：[[原时间秒, 插入静音秒], ...] —— 不重录旁白直接在高潮前插真静默；
+    voice_over_db：旁白比配乐高几 dB（默认 5.5，可哥偏好 5–6 dB 让 BGM 撑得住）；
+    duck_db：旁白说话时配乐压低几 dB（默认 5.5）。见 references/voice.md；
   - lufs：成片目标响度（默认 -15）。末端是"整体测响度 → 一次性静态增益 → 限幅"，不用 loudnorm（它是动态增益，音乐会忽大忽小）；
   - key：配乐的调（tools/bgmcard.py 或 references/bgm-workflow.md 里的测调脚本可测），所有有音高的音效都吸附到该调的五声音阶并降一个八度；
   - sfx_db：音效总线相对音乐的电平（推荐 -5 ~ -9）。
-音效来自 cues（sy-styles-20 的 SFX 名称 + note/boom/riser），一律低通去刺、加短混响。"""
+音效来自 cues（sy-styles-20 的 SFX 名称 + note/boom/riser；pop/lock 已替换为调内柔和木琴与低音确认声），一律低通去刺、加短混响。"""
 import json, os, subprocess, sys
 import numpy as np
 from scipy import signal
@@ -20,7 +22,7 @@ sys.path.insert(0, os.path.join(os.environ.get('SY_STYLES') or os.path.join(HERE
 import synth as S
 
 SR = S.SR
-CFG = json.load(open(sys.argv[1], encoding='utf8'))
+CFG = json.load(open(sys.argv[1], encoding='utf-8-sig'))
 MUSIC = CFG['music']
 EDIT = [tuple(e) for e in CFG.get('edit', [[0, None]])]
 XF = 0.06
@@ -74,11 +76,21 @@ def snap(m):
     return min(cands, key=lambda c: (abs(c - m), c)) - 12
 def deg(i, octv=5):   # 调内第 i 个五声音级（可跨八度）
     o, k = divmod(i, len(PENTA)); return 12 * (octv + 1 + o) + PENTA[k] + (12 if PENTA[k] < PENTA[0] else 0)
+
+def wood_tap(m, dur=0.11, gain=0.45):
+    """短促温润的闷木琴点音（替代高频刺耳的 760Hz 下滑 pop，连发上百次也不吵）。"""
+    N = n(dur); t = np.arange(N) / SR; f = mtof(m)
+    body = np.sin(2 * np.pi * f * t) * env(N, 0.0015, 0.028)
+    over = 0.22 * np.sin(2 * np.pi * 2.76 * f * t) * env(N, 0.001, 0.009)
+    click = lp(rng.standard_normal(N), 1400) * env(N, 0.0008, 0.005) * 0.12
+    return lp(body + over + click, 1850) * gain
+
 def tonal(name, c):
     if name == 'note': return pluck(snap(note(c.get('note', 'A5'))))
+    if name == 'pop': return wood_tap(deg(int(c.get('deg', 0)), 4), 0.10, 0.42)
     if name == 'beep': return pluck(deg(3), 0.35, 0.6) * 0.6
     if name == 'ding': return pluck(deg(5), 0.7, 0.7) * 0.7
-    if name == 'lock': return mixs(arp([deg(3, 4), deg(0)], 0.07, 0.6) * 0.8, lp(S.SFX['lock'](), 3000) * 0.25)
+    if name == 'lock': return mixs(pluck(deg(0, 4), 0.48, 0.45) * 0.65, wood_tap(deg(0, 3), 0.14, 0.3))
     if name == 'chime': return arp([deg(0), deg(3), deg(5)], 0.05, 1.2) * 0.7
     if name == 'sparkle': return arp([deg(3), deg(4), deg(6), deg(8)], 0.05, 0.6) * 0.35
     if name == 'coin': return arp([deg(3), deg(5)], 0.06, 0.4) * 0.5
@@ -117,7 +129,7 @@ def render_cue(c):
     return lp(f(), fc) * g * k, 0.22
 
 def main():
-    cues = json.load(open(sys.argv[2], encoding='utf8'))
+    cues = json.load(open(sys.argv[2], encoding='utf-8-sig'))
     m = load(MUSIC); xf = n(XF); parts = []
     for a, b in EDIT:
         seg = m[n(a): (n(b) + xf) if b is not None else len(m)]
@@ -170,6 +182,9 @@ def voice_track(music, L):
         cut = n(vj['lines'][-1]['t1'] - vj.get('offset', 0) + 0.35)
         if cut < len(vo):
             vo = vo[:cut + n(0.25)].copy(); vo[cut:] *= np.linspace(1, 0, len(vo) - cut)
+    for gt, gd in sorted(CFG.get('voice_gaps', []), key=lambda x: x[0], reverse=True):
+        gi = max(0, min(len(vo), n(gt - off)))
+        vo = np.concatenate([vo[:gi], np.zeros(n(gd)), vo[gi:]])
     vo = hp(vo, 90)
     blk = 240; env = np.abs(vo); pk = np.maximum.reduceat(env, np.arange(0, len(env), blk)); sm = np.zeros_like(pk); e = 0.0
     rel = np.exp(-1 / (0.12 * SR)) ** blk
@@ -178,12 +193,14 @@ def voice_track(music, L):
     vo = vo * np.repeat(gain, blk)[:len(vo)]
     v = np.zeros(L); k = n(off); seg = vo[:max(0, L - k)]; v[k:k + len(seg)] = seg
     rms = lambda x: float(np.sqrt(np.mean(x[np.abs(x) > 1e-4] ** 2))) if np.any(np.abs(x) > 1e-4) else 1e-9
-    v *= rms(music.mean(1)) * 10 ** (CFG.get('voice_over_db', 9) / 20) / rms(v)
+    v_db = CFG.get('voice_over_db', 5.5)
+    d_db = CFG.get('duck_db', 5.5)
+    v *= rms(music.mean(1)) * 10 ** (v_db / 20) / rms(v)
     b = n(0.02); on = np.maximum.reduceat(np.abs(v), np.arange(0, L, b)) > 0.1 * np.abs(v).max()
     s, sm2 = 0.0, np.zeros(len(on))
     for i, o in enumerate(on): s = s + (1 - s) * 0.25 if o else s * 0.93; sm2[i] = s
-    duck = 10 ** (-CFG.get('duck_db', 7) * np.repeat(sm2, b)[:L] / 20)
-    print(f'旁白：{len(vo) / SR:.1f}s，起点 {off}s，比配乐高 {CFG.get("voice_over_db", 9)} dB，说话时配乐压低 {CFG.get("duck_db", 7)} dB')
+    duck = 10 ** (-d_db * np.repeat(sm2, b)[:L] / 20)
+    print(f'旁白：{len(vo) / SR:.1f}s，起点 {off}s，比配乐高 {v_db} dB，说话时配乐压低 {d_db} dB')
     return np.stack([v, v], 1), duck
 
 
